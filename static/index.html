@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DocStyle — Beautiful Documents</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+  <link href="https://cdn.quilljs.com/1.3.7/quill.snow.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Lato:wght@400;700&family=Roboto:wght@400;700&family=Open+Sans:wght@400;700&family=Raleway:wght@400;700&family=Montserrat:wght@400;700&family=Merriweather:wght@400;700&family=Playfair+Display:wght@400;700&family=EB+Garamond:wght@400;700&family=Crimson+Text:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+
+<!-- ═══ HEADER ═══════════════════════════════════════════════════════════ -->
+<nav class="app-header d-flex align-items-center px-3 gap-3">
+  <span class="brand"><i class="bi bi-stars"></i> DocStyle</span>
+  <div class="d-flex gap-2 ms-auto">
+    <button class="btn btn-sm btn-outline-light" onclick="newDocument()">
+      <i class="bi bi-file"></i> New
+    </button>
+    <button class="btn btn-sm btn-outline-light" id="driveSaveBtn" onclick="saveToDrive()" title="Save to Google Drive" style="display:none">
+      <i class="bi bi-cloud-upload"></i> <span id="driveBadge">Drive</span>
+    </button>
+    <button class="btn btn-sm btn-outline-light" onclick="exportHTML()">
+      <i class="bi bi-download"></i> Export HTML
+    </button>
+    <button class="btn btn-sm btn-outline-light" onclick="printDocument()">
+      <i class="bi bi-printer"></i> Print / PDF
+    </button>
+  </div>
+</nav>
+
+<!-- ═══ QUILL TOOLBAR ════════════════════════════════════════════════════ -->
+<div id="toolbar" class="quill-toolbar">
+  <select class="ql-font">
+    <option value="">Default</option>
+    <option value="serif">Serif</option>
+    <option value="monospace">Mono</option>
+  </select>
+  <select class="ql-size">
+    <option value="small">Small</option>
+    <option selected>Normal</option>
+    <option value="large">Large</option>
+    <option value="huge">Huge</option>
+  </select>
+  <span class="ql-formats">
+    <button class="ql-header" value="1"></button>
+    <button class="ql-header" value="2"></button>
+    <button class="ql-header" value="3"></button>
+  </span>
+  <span class="ql-formats">
+    <button class="ql-bold"></button>
+    <button class="ql-italic"></button>
+    <button class="ql-underline"></button>
+    <button class="ql-strike"></button>
+  </span>
+  <span class="ql-formats">
+    <select class="ql-color"></select>
+    <select class="ql-background"></select>
+  </span>
+  <span class="ql-formats">
+    <button class="ql-align" value=""></button>
+    <button class="ql-align" value="center"></button>
+    <button class="ql-align" value="right"></button>
+    <button class="ql-align" value="justify"></button>
+  </span>
+  <span class="ql-formats">
+    <button class="ql-list" value="ordered"></button>
+    <button class="ql-list" value="bullet"></button>
+    <button class="ql-indent" value="-1"></button>
+    <button class="ql-indent" value="+1"></button>
+  </span>
+  <span class="ql-formats">
+    <button class="ql-link"></button>
+    <button class="ql-image"></button>
+    <button class="ql-blockquote"></button>
+    <button class="ql-code-block"></button>
+  </span>
+  <span class="ql-formats">
+    <button class="ql-clean"></button>
+  </span>
+  <span class="ql-formats">
+    <button type="button" class="ql-pagebreak-btn" onclick="insertPageBreak()" title="Insert Page Break">
+      <svg viewBox="0 0 18 18" width="18" height="18" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <line x1="1" y1="5"  x2="17" y2="5"  stroke="currentColor" stroke-width="1.5"/>
+        <line x1="1" y1="13" x2="17" y2="13" stroke="currentColor" stroke-width="1.5"/>
+        <line x1="2" y1="9"  x2="16" y2="9"  stroke="currentColor" stroke-width="1.2" stroke-dasharray="3 2"/>
+      </svg>
+    </button>
+  </span>
+</div>
+
+<!-- ═══ MAIN 3-COLUMN LAYOUT ══════════════════════════════════════════════ -->
+<div class="main-layout">
+
+  <!-- ── LEFT PANEL: Document Settings ───────────────────────────────── -->
+  <aside class="side-panel side-panel-left">
+    <div class="panel-body">
+
+      <!-- Page settings -->
+      <section class="panel-section">
+        <h6 class="section-title"><i class="bi bi-file me-1"></i>Page</h6>
+        <label class="form-label form-label-sm">Size</label>
+        <select class="form-select form-select-sm mb-2" id="pageSizeSelect" onchange="updatePageSize()">
+          <option value="a4">A4 (210×297 mm)</option>
+          <option value="letter">Letter (8.5×11 in)</option>
+          <option value="legal">Legal (8.5×14 in)</option>
+        </select>
+        <label class="form-label form-label-sm">Margins</label>
+        <select class="form-select form-select-sm mb-2" id="marginSelect" onchange="updateMargins()">
+          <option value="normal">Normal (1 in)</option>
+          <option value="narrow">Narrow (0.5 in)</option>
+          <option value="wide">Wide (1.5 in)</option>
+        </select>
+        <label class="form-label form-label-sm">Page Background</label>
+        <div class="d-flex gap-2 align-items-center">
+          <input type="color" class="form-control form-control-sm form-control-color" id="pageBgColor"
+            value="#ffffff" oninput="updatePageBg()" style="width:44px;height:30px;padding:2px">
+          <div class="page-bg-presets d-flex gap-1 flex-wrap">
+            <button class="bg-preset" style="background:#ffffff" onclick="setPageBg('#ffffff')" title="White"></button>
+            <button class="bg-preset" style="background:#fffdf5" onclick="setPageBg('#fffdf5')" title="Warm cream"></button>
+            <button class="bg-preset" style="background:#f5f8ff" onclick="setPageBg('#f5f8ff')" title="Cool blue"></button>
+            <button class="bg-preset" style="background:#f5fff7" onclick="setPageBg('#f5fff7')" title="Mint"></button>
+            <button class="bg-preset" style="background:#fff5f5" onclick="setPageBg('#fff5f5')" title="Blush"></button>
+            <button class="bg-preset" style="background:#fdf5ff" onclick="setPageBg('#fdf5ff')" title="Lavender"></button>
+          </div>
+        </div>
+        <label class="form-label form-label-sm mt-2">Border Style</label>
+        <select class="form-select form-select-sm" id="pageBorderSelect" onchange="updatePageBorder()">
+          <option value="none">None</option>
+          <option value="thin">Thin Gold</option>
+          <option value="gothic">Gothic Double</option>
+          <option value="ornate">Ornate Triple</option>
+        </select>
+      </section>
+
+      <!-- Watermark -->
+      <section class="panel-section">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h6 class="section-title mb-0"><i class="bi bi-droplet me-1"></i>Watermark</h6>
+          <div class="form-check form-switch mb-0">
+            <input class="form-check-input" type="checkbox" id="watermarkEnabled" onchange="toggleWatermark()">
+          </div>
+        </div>
+
+        <div id="watermarkControls" style="display:none">
+          <div class="btn-group w-100 mb-3" role="group">
+            <input type="radio" class="btn-check" name="wmType" id="wmTypeText" value="text" checked onchange="switchWatermarkType()">
+            <label class="btn btn-outline-secondary btn-sm" for="wmTypeText">Text</label>
+            <input type="radio" class="btn-check" name="wmType" id="wmTypeImage" value="image" onchange="switchWatermarkType()">
+            <label class="btn btn-outline-secondary btn-sm" for="wmTypeImage">Image</label>
+          </div>
+
+          <!-- Text options -->
+          <div id="wmTextOptions">
+            <label class="form-label form-label-sm">Text</label>
+            <input type="text" class="form-control form-control-sm mb-2" id="wmText" value="DRAFT" oninput="updateWatermark()">
+
+            <div class="row g-2 mb-2">
+              <div class="col-6">
+                <label class="form-label form-label-sm">Color</label>
+                <input type="color" class="form-control form-control-sm form-control-color w-100" id="wmColor" value="#aaaaaa" oninput="updateWatermark()">
+              </div>
+              <div class="col-6">
+                <label class="form-label form-label-sm">Font</label>
+                <select class="form-select form-select-sm" id="wmFont" onchange="updateWatermark()">
+                  <option value="Arial, sans-serif">Arial</option>
+                  <option value="Georgia, serif">Georgia</option>
+                  <option value="'Times New Roman', serif">Times</option>
+                  <option value="Impact, sans-serif">Impact</option>
+                  <option value="monospace">Mono</option>
+                </select>
+              </div>
+            </div>
+
+            <label class="form-label form-label-sm">Size <span id="wmSizeLabel" class="text-muted">72</span>px</label>
+            <input type="range" class="form-range mb-2" id="wmSize" min="16" max="220" value="72"
+              oninput="wmSizeLabel.textContent=this.value; updateWatermark()">
+
+            <label class="form-label form-label-sm">Opacity <span id="wmOpacityLabel" class="text-muted">20</span>%</label>
+            <input type="range" class="form-range mb-2" id="wmOpacity" min="3" max="85" value="20"
+              oninput="wmOpacityLabel.textContent=this.value; updateWatermark()">
+
+            <label class="form-label form-label-sm">Angle <span id="wmAngleLabel" class="text-muted">-35</span>°</label>
+            <input type="range" class="form-range mb-2" id="wmAngle" min="-90" max="90" value="-35"
+              oninput="wmAngleLabel.textContent=this.value; updateWatermark()">
+
+            <div class="form-check form-switch mb-1">
+              <input class="form-check-input" type="checkbox" id="wmTiled" checked onchange="updateWatermark()">
+              <label class="form-check-label form-label-sm" for="wmTiled">Tile / repeat</label>
+            </div>
+          </div>
+
+          <!-- Image options -->
+          <div id="wmImageOptions" style="display:none">
+            <label class="form-label form-label-sm">Upload logo / image</label>
+            <input type="file" class="form-control form-control-sm mb-2" id="wmImageFile" accept="image/*" onchange="loadWatermarkImage()">
+
+            <label class="form-label form-label-sm">Position</label>
+            <select class="form-select form-select-sm mb-2" id="wmImagePos" onchange="updateWatermark()">
+              <option value="center">Center</option>
+              <option value="topleft">Top Left</option>
+              <option value="topright">Top Right</option>
+              <option value="bottomleft">Bottom Left</option>
+              <option value="bottomright">Bottom Right</option>
+            </select>
+
+            <label class="form-label form-label-sm">Size <span id="wmImageSizeLabel" class="text-muted">30</span>%</label>
+            <input type="range" class="form-range mb-2" id="wmImageSize" min="5" max="100" value="30"
+              oninput="wmImageSizeLabel.textContent=this.value; updateWatermark()">
+
+            <label class="form-label form-label-sm">Opacity <span id="wmImageOpacityLabel" class="text-muted">40</span>%</label>
+            <input type="range" class="form-range" id="wmImageOpacity" min="5" max="100" value="40"
+              oninput="wmImageOpacityLabel.textContent=this.value; updateWatermark()">
+          </div>
+        </div>
+      </section>
+
+
+      <!-- Google Drive -->
+      <section class="panel-section">
+        <h6 class="section-title"><i class="bi bi-cloud me-1"></i>Google Drive</h6>
+
+        <label class="form-label form-label-sm">OAuth Client ID</label>
+        <input type="text" class="form-control form-control-sm mb-2" id="driveClientIdInput"
+          placeholder="*.apps.googleusercontent.com" oninput="onDriveClientIdInput()">
+
+        <div id="driveDisconnectedUI">
+          <button class="btn btn-outline-secondary btn-sm w-100" onclick="initAndConnectDrive()">
+            <i class="bi bi-google me-1"></i>Connect Google Drive
+          </button>
+        </div>
+
+        <div id="driveConnectedUI" style="display:none">
+          <div class="d-flex gap-1 align-items-center mb-2">
+            <span id="driveStatusBadge" class="badge bg-success" style="flex:1;font-size:10px;padding:4px 6px">Connected</span>
+            <button class="btn btn-outline-danger btn-xs" onclick="disconnectGoogleDrive()">Disconnect</button>
+          </div>
+          <button class="btn btn-success btn-sm w-100 mb-1" onclick="saveToDrive()">
+            <i class="bi bi-cloud-upload me-1"></i>Save Now
+          </button>
+          <button class="btn btn-outline-secondary btn-xs w-100" onclick="forgetDriveFile()">
+            <i class="bi bi-file-earmark-plus me-1"></i>Save as new file next time
+          </button>
+        </div>
+
+        <div class="text-muted mt-2" style="font-size:10px; line-height:1.5">
+          Auto-saves 5 s after you stop typing and every 30 s.<br>
+          <a href="https://console.cloud.google.com/apis/credentials" target="_blank" class="text-muted">How to get a Client ID →</a>
+        </div>
+      </section>
+
+    </div>
+  </aside>
+
+  <!-- ── EDITOR AREA ──────────────────────────────────────────────────── -->
+  <main class="editor-area">
+    <div class="page-container" id="pageContainer">
+      <div id="watermarkOverlay" class="watermark-overlay"></div>
+      <div id="editor"></div>
+    </div>
+  </main>
+
+  <!-- ── RIGHT PANEL: Design ────────────────────────────────────────── -->
+  <aside class="side-panel side-panel-right">
+    <div class="panel-body">
+
+      <!-- AI Write -->
+      <section class="panel-section">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h6 class="section-title mb-0"><i class="bi bi-stars me-1"></i>AI Write</h6>
+          <div class="d-flex align-items-center gap-1">
+            <select class="form-select form-select-sm" id="aiWriteModel" style="font-size:10px;padding:2px 4px;height:auto;max-width:120px">
+              <option value="llama3.1:8b">llama3.1:8b</option>
+            </select>
+            <button class="btn btn-xs btn-outline-secondary" onclick="fetchAiModels()" title="Refresh models">↺</button>
+          </div>
+        </div>
+
+        <!-- Quick format actions -->
+        <div class="d-flex gap-1 mb-2">
+          <button class="btn btn-sm btn-outline-primary flex-grow-1" onclick="quickFormatTable()" title="Convert selected text or markdown to a table">
+            <i class="bi bi-table me-1"></i>Selection → Table
+          </button>
+          <button class="btn btn-sm btn-outline-primary flex-grow-1" onclick="quickFormatCard()" title="Wrap selected text in a styled card">
+            <i class="bi bi-card-text me-1"></i>Selection → Card
+          </button>
+        </div>
+
+        <!-- Quick presets -->
+        <div class="d-flex flex-wrap gap-1 mb-2">
+          <button class="btn btn-xs btn-outline-secondary" onclick="setAiInstruction('Improve the writing quality, making it clearer and more professional')">Improve</button>
+          <button class="btn btn-xs btn-outline-secondary" onclick="setAiInstruction('Rewrite in Warhammer 40k lore style, grimdark and militaristic')">40k Style</button>
+          <button class="btn btn-xs btn-outline-secondary" onclick="setAiInstruction('Rewrite in formal, professional language')">Formal</button>
+          <button class="btn btn-xs btn-outline-secondary" onclick="setAiInstruction('Summarize into concise bullet points')">Summarize</button>
+          <button class="btn btn-xs btn-outline-secondary" onclick="setAiInstruction('Expand with more detail, context and examples')">Expand</button>
+          <button class="btn btn-xs btn-outline-secondary" onclick="setAiInstruction('Fix grammar and spelling errors')">Fix Grammar</button>
+        </div>
+
+        <textarea class="form-control form-control-sm mb-2" id="aiInstruction" rows="3"
+          placeholder="Instruction… e.g. Rewrite in a more dramatic tone"></textarea>
+
+        <!-- Scope selector -->
+        <div class="btn-group w-100 mb-2" role="group">
+          <button type="button" class="btn btn-sm btn-outline-secondary ai-scope-btn active" data-scope="selection" onclick="setAiScope('selection')">
+            <i class="bi bi-cursor-text me-1"></i>Selection
+          </button>
+          <button type="button" class="btn btn-sm btn-outline-secondary ai-scope-btn" data-scope="document" onclick="setAiScope('document')">
+            <i class="bi bi-file-text me-1"></i>Whole Doc
+          </button>
+        </div>
+
+        <button class="btn btn-success btn-sm w-100" id="aiWriteBtn" onclick="applyAiWrite()">
+          <i class="bi bi-stars me-1"></i>Apply
+        </button>
+
+        <!-- Result preview (whole-doc mode) -->
+        <div id="aiWriteResult" style="display:none" class="mt-2">
+          <div class="result-card">
+            <div class="result-card-header">
+              <span>AI Output</span>
+              <button class="btn btn-xs btn-outline-secondary" onclick="document.getElementById('aiWriteResult').style.display='none'">✕</button>
+            </div>
+            <div class="result-card-body" id="aiWritePreview" style="max-height:140px"></div>
+          </div>
+          <div class="d-flex gap-1 mt-1">
+            <button class="btn btn-success btn-sm flex-grow-1" onclick="acceptAiWrite()">
+              <i class="bi bi-check2 me-1"></i>Replace Doc
+            </button>
+            <button class="btn btn-outline-secondary btn-sm" onclick="insertAiWrite()" title="Insert at cursor">
+              <i class="bi bi-plus"></i>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Magazine Elements -->
+      <section class="panel-section">
+        <div class="d-flex justify-content-between align-items-center">
+          <h6 class="section-title mb-0"><i class="bi bi-newspaper me-1"></i>Magazine</h6>
+          <button class="panel-collapse-btn" type="button"
+            data-bs-toggle="collapse" data-bs-target="#magazineContent"
+            aria-expanded="true" aria-controls="magazineContent">
+            <i class="bi bi-chevron-up collapse-chevron"></i>
+          </button>
+        </div>
+        <div class="collapse show" id="magazineContent">
+          <div class="text-muted mt-1 mb-2" style="font-size:10px">Insert themed 40k elements at cursor. Selection used where applicable.</div>
+          <div class="mag-grid">
+            <button class="mag-btn" onclick="insertPullQuote()" title="Wrap selection in a large styled pull quote">
+              <i class="bi bi-chat-quote-fill"></i><span>Pull Quote</span>
+            </button>
+            <button class="mag-btn" onclick="insertLoreBox()" title="Wrap selection in a codex lore extract box">
+              <i class="bi bi-book-fill"></i><span>Lore Box</span>
+            </button>
+            <button class="mag-btn" onclick="insertImperialNotice()" title="Insert an Imperial Proclamation notice">
+              <i class="bi bi-file-earmark-text-fill"></i><span>Imperial Notice</span>
+            </button>
+            <button class="mag-btn mag-btn-danger" onclick="insertWarningBox()" title="Insert an Inquisition warning block">
+              <i class="bi bi-exclamation-triangle-fill"></i><span>Warning</span>
+            </button>
+            <button class="mag-btn" onclick="insertSectionBanner()" title="Insert a full-width colored section header">
+              <i class="bi bi-bookmark-fill"></i><span>Section Banner</span>
+            </button>
+            <button class="mag-btn" onclick="insertStatBlock()" title="Insert a codex stat line table">
+              <i class="bi bi-table"></i><span>Stat Block</span>
+            </button>
+            <button class="mag-btn" onclick="applyDropCap()" title="Apply a large decorative drop cap to the current paragraph">
+              <i class="bi bi-type-bold"></i><span>Drop Cap</span>
+            </button>
+            <button class="mag-btn" onclick="insertOrnateDivider()" title="Insert a decorative 40k ornament divider">
+              <i class="bi bi-dash-lg"></i><span>Divider</span>
+            </button>
+          </div>
+          <button class="btn btn-outline-secondary btn-sm w-100 mt-2" onclick="insertTwoColumnLayout()">
+            <i class="bi bi-layout-split me-1"></i>Insert 2-Column Layout
+          </button>
+        </div>
+      </section>
+
+      <!-- Themes -->
+      <section class="panel-section">
+        <div class="d-flex justify-content-between align-items-center">
+          <h6 class="section-title mb-0"><i class="bi bi-stars me-1"></i>Themes</h6>
+          <button class="panel-collapse-btn" type="button"
+            data-bs-toggle="collapse" data-bs-target="#themeContent"
+            aria-expanded="false" aria-controls="themeContent">
+            <i class="bi bi-chevron-up collapse-chevron"></i>
+          </button>
+        </div>
+
+        <div class="collapse" id="themeContent">
+        <div class="theme-category">Space Marines</div>
+        <div class="theme-grid">
+          <button class="theme-chip" data-theme="ultramarines" onclick="applyTheme('ultramarines')">
+            <span class="theme-swatch" style="background:linear-gradient(135deg,#1565C0 50%,#C8860A 50%)"></span>Ultramarines
+          </button>
+          <button class="theme-chip" data-theme="bloodAngels" onclick="applyTheme('bloodAngels')">
+            <span class="theme-swatch" style="background:linear-gradient(135deg,#8B0000 50%,#C8860A 50%)"></span>Blood Angels
+          </button>
+          <button class="theme-chip" data-theme="darkAngels" onclick="applyTheme('darkAngels')">
+            <span class="theme-swatch" style="background:linear-gradient(135deg,#1B3A1F 50%,#8B7355 50%)"></span>Dark Angels
+          </button>
+          <button class="theme-chip" data-theme="spaceWolves" onclick="applyTheme('spaceWolves')">
+            <span class="theme-swatch" style="background:linear-gradient(135deg,#37474F 50%,#8B7355 50%)"></span>Space Wolves
+          </button>
+          <button class="theme-chip" data-theme="imperialFists" onclick="applyTheme('imperialFists')">
+            <span class="theme-swatch" style="background:linear-gradient(135deg,#B8860B 50%,#F9A825 50%)"></span>Imperial Fists
+          </button>
+          <button class="theme-chip" data-theme="ironHands" onclick="applyTheme('ironHands')">
+            <span class="theme-swatch" style="background:linear-gradient(135deg,#424242 50%,#9E9E9E 50%)"></span>Iron Hands
+          </button>
+          <button class="theme-chip" data-theme="salamanders" onclick="applyTheme('salamanders')">
+            <span class="theme-swatch" style="background:linear-gradient(135deg,#1B5E20 50%,#BF360C 50%)"></span>Salamanders
+          </button>
+          <button class="theme-chip" data-theme="ravenGuard" onclick="applyTheme('ravenGuard')">
+            <span class="theme-swatch" style="background:linear-gradient(135deg,#212121 50%,#B0BEC5 50%)"></span>Raven Guard
+          </button>
+          <button class="theme-chip" data-theme="whiteScars" onclick="applyTheme('whiteScars')">
+            <span class="theme-swatch" style="background:linear-gradient(135deg,#C62828 50%,#e0e0e0 50%)"></span>White Scars
+          </button>
+          <button class="theme-chip" data-theme="blackTemplars" onclick="applyTheme('blackTemplars')">
+            <span class="theme-swatch" style="background:linear-gradient(135deg,#1a1a1a 50%,#C8860A 50%)"></span>Black Templars
+          </button>
+        </div>
+
+        <div class="theme-category">Chaos Space Marines</div>
+        <div class="theme-grid">
+          <button class="theme-chip" data-theme="thousandSons" onclick="applyTheme('thousandSons')">
+            <span class="theme-swatch" style="background:linear-gradient(135deg,#283593 50%,#D4AF37 50%)"></span>Thousand Sons
+          </button>
+          <button class="theme-chip" data-theme="deathGuard" onclick="applyTheme('deathGuard')">
+            <span class="theme-swatch" style="background:linear-gradient(135deg,#558B2F 50%,#6D4C41 50%)"></span>Death Guard
+          </button>
+          <button class="theme-chip" data-theme="worldEaters" onclick="applyTheme('worldEaters')">
+            <span class="theme-swatch" style="background:linear-gradient(135deg,#B71C1C 50%,#8B6914 50%)"></span>World Eaters
+          </button>
+          <button class="theme-chip" data-theme="emperorsChildren" onclick="applyTheme('emperorsChildren')">
+            <span class="theme-swatch" style="background:linear-gradient(135deg,#6A1B9A 50%,#C8860A 50%)"></span>Emperor's Children
+          </button>
+          <button class="theme-chip" data-theme="nightLords" onclick="applyTheme('nightLords')">
+            <span class="theme-swatch" style="background:linear-gradient(135deg,#1A237E 50%,#2979FF 50%)"></span>Night Lords
+          </button>
+          <button class="theme-chip" data-theme="ironWarriors" onclick="applyTheme('ironWarriors')">
+            <span class="theme-swatch" style="background:linear-gradient(135deg,#546E7A 50%,#F9A825 50%)"></span>Iron Warriors
+          </button>
+          <button class="theme-chip" data-theme="wordBearers" onclick="applyTheme('wordBearers')">
+            <span class="theme-swatch" style="background:linear-gradient(135deg,#5D1A1A 50%,#8B7355 50%)"></span>Word Bearers
+          </button>
+          <button class="theme-chip" data-theme="alphaLegion" onclick="applyTheme('alphaLegion')">
+            <span class="theme-swatch" style="background:linear-gradient(135deg,#00695C 50%,#78909C 50%)"></span>Alpha Legion
+          </button>
+        </div>
+
+        <div class="theme-category">Chaos Gods</div>
+        <div class="theme-grid">
+          <button class="theme-chip" data-theme="khorne" onclick="applyTheme('khorne')">
+            <span class="theme-swatch" style="background:linear-gradient(135deg,#8B0000 50%,#8B6914 50%)"></span>Khorne
+          </button>
+          <button class="theme-chip" data-theme="tzeentch" onclick="applyTheme('tzeentch')">
+            <span class="theme-swatch" style="background:linear-gradient(135deg,#4527A0 50%,#E91E63 50%)"></span>Tzeentch
+          </button>
+          <button class="theme-chip" data-theme="nurgle" onclick="applyTheme('nurgle')">
+            <span class="theme-swatch" style="background:linear-gradient(135deg,#33691E 50%,#5D4037 50%)"></span>Nurgle
+          </button>
+          <button class="theme-chip" data-theme="slaanesh" onclick="applyTheme('slaanesh')">
+            <span class="theme-swatch" style="background:linear-gradient(135deg,#AD1457 50%,#78909C 50%)"></span>Slaanesh
+          </button>
+        </div>
+
+        <div class="theme-category">Xenos</div>
+        <div class="theme-grid">
+          <button class="theme-chip" data-theme="aeldari" onclick="applyTheme('aeldari')">
+            <span class="theme-swatch" style="background:linear-gradient(135deg,#4A148C 50%,#00838F 50%)"></span>Aeldari
+          </button>
+          <button class="theme-chip" data-theme="drukhari" onclick="applyTheme('drukhari')">
+            <span class="theme-swatch" style="background:linear-gradient(135deg,#6A1B9A 50%,#212121 50%)"></span>Drukhari
+          </button>
+          <button class="theme-chip" data-theme="orks" onclick="applyTheme('orks')">
+            <span class="theme-swatch" style="background:linear-gradient(135deg,#1B5E20 50%,#F9A825 50%)"></span>Orks
+          </button>
+          <button class="theme-chip" data-theme="necrons" onclick="applyTheme('necrons')">
+            <span class="theme-swatch" style="background:linear-gradient(135deg,#00695C 50%,#1a1a1a 50%)"></span>Necrons
+          </button>
+          <button class="theme-chip" data-theme="tyranids" onclick="applyTheme('tyranids')">
+            <span class="theme-swatch" style="background:linear-gradient(135deg,#4A148C 50%,#9E9D24 50%)"></span>Tyranids
+          </button>
+          <button class="theme-chip" data-theme="tau" onclick="applyTheme('tau')">
+            <span class="theme-swatch" style="background:linear-gradient(135deg,#455A64 50%,#00ACC1 50%)"></span>T'au
+          </button>
+          <button class="theme-chip" data-theme="genestealerCults" onclick="applyTheme('genestealerCults')">
+            <span class="theme-swatch" style="background:linear-gradient(135deg,#6A1B9A 50%,#1565C0 50%)"></span>Genestealer Cults
+          </button>
+          <button class="theme-chip" data-theme="leaguesOfVotann" onclick="applyTheme('leaguesOfVotann')">
+            <span class="theme-swatch" style="background:linear-gradient(135deg,#BF360C 50%,#8B6914 50%)"></span>Leagues of Votann
+          </button>
+        </div>
+
+        <div class="theme-category">Imperium</div>
+        <div class="theme-grid">
+          <button class="theme-chip" data-theme="admech" onclick="applyTheme('admech')">
+            <span class="theme-swatch" style="background:linear-gradient(135deg,#8B0000 50%,#8B6914 50%)"></span>Adeptus Mechanicus
+          </button>
+          <button class="theme-chip" data-theme="astraMilitarum" onclick="applyTheme('astraMilitarum')">
+            <span class="theme-swatch" style="background:linear-gradient(135deg,#558B2F 50%,#8D6E63 50%)"></span>Astra Militarum
+          </button>
+          <button class="theme-chip" data-theme="sistersBattle" onclick="applyTheme('sistersBattle')">
+            <span class="theme-swatch" style="background:linear-gradient(135deg,#C62828 50%,#C8860A 50%)"></span>Sisters of Battle
+          </button>
+          <button class="theme-chip" data-theme="greyKnights" onclick="applyTheme('greyKnights')">
+            <span class="theme-swatch" style="background:linear-gradient(135deg,#546E7A 50%,#283593 50%)"></span>Grey Knights
+          </button>
+          <button class="theme-chip" data-theme="custodes" onclick="applyTheme('custodes')">
+            <span class="theme-swatch" style="background:linear-gradient(135deg,#D4AF37 50%,#8B0000 50%)"></span>Adeptus Custodes
+          </button>
+          <button class="theme-chip" data-theme="deathwatch" onclick="applyTheme('deathwatch')">
+            <span class="theme-swatch" style="background:linear-gradient(135deg,#37474F 50%,#78909C 50%)"></span>Deathwatch
+          </button>
+        </div>
+
+        <div class="theme-category">Age of Sigmar</div>
+        <div class="theme-grid">
+          <button class="theme-chip" data-theme="stormcastEternals" onclick="applyTheme('stormcastEternals')">
+            <span class="theme-swatch" style="background:linear-gradient(135deg,#D4AF37 50%,#1565C0 50%)"></span>Stormcast Eternals
+          </button>
+          <button class="theme-chip" data-theme="nighthaunt" onclick="applyTheme('nighthaunt')">
+            <span class="theme-swatch" style="background:linear-gradient(135deg,#00ACC1 50%,#1a1a1a 50%)"></span>Nighthaunt
+          </button>
+          <button class="theme-chip" data-theme="ossiarchBonereapers" onclick="applyTheme('ossiarchBonereapers')">
+            <span class="theme-swatch" style="background:linear-gradient(135deg,#8D6E63 50%,#1a1a1a 50%)"></span>Ossiarch Bonereapers
+          </button>
+          <button class="theme-chip" data-theme="seraphon" onclick="applyTheme('seraphon')">
+            <span class="theme-swatch" style="background:linear-gradient(135deg,#00695C 50%,#D4AF37 50%)"></span>Seraphon
+          </button>
+          <button class="theme-chip" data-theme="sylvaneth" onclick="applyTheme('sylvaneth')">
+            <span class="theme-swatch" style="background:linear-gradient(135deg,#2E7D32 50%,#4E342E 50%)"></span>Sylvaneth
+          </button>
+          <button class="theme-chip" data-theme="fyreslayers" onclick="applyTheme('fyreslayers')">
+            <span class="theme-swatch" style="background:linear-gradient(135deg,#E65100 50%,#D4AF37 50%)"></span>Fyreslayers
+          </button>
+          <button class="theme-chip" data-theme="kharadronOverlords" onclick="applyTheme('kharadronOverlords')">
+            <span class="theme-swatch" style="background:linear-gradient(135deg,#8B6914 50%,#546E7A 50%)"></span>Kharadron Overlords
+          </button>
+          <button class="theme-chip" data-theme="daughtersOfKhaine" onclick="applyTheme('daughtersOfKhaine')">
+            <span class="theme-swatch" style="background:linear-gradient(135deg,#8B0000 50%,#6A1B9A 50%)"></span>Daughters of Khaine
+          </button>
+          <button class="theme-chip" data-theme="idonethDeekin" onclick="applyTheme('idonethDeekin')">
+            <span class="theme-swatch" style="background:linear-gradient(135deg,#01579B 50%,#00695C 50%)"></span>Idoneth Deepkin
+          </button>
+          <button class="theme-chip" data-theme="soulblightGravelords" onclick="applyTheme('soulblightGravelords')">
+            <span class="theme-swatch" style="background:linear-gradient(135deg,#B71C1C 50%,#4A148C 50%)"></span>Soulblight Gravelords
+          </button>
+          <button class="theme-chip" data-theme="fleshEaterCourts" onclick="applyTheme('fleshEaterCourts')">
+            <span class="theme-swatch" style="background:linear-gradient(135deg,#5D4037 50%,#6D4C41 50%)"></span>Flesh-eater Courts
+          </button>
+          <button class="theme-chip" data-theme="skaven" onclick="applyTheme('skaven')">
+            <span class="theme-swatch" style="background:linear-gradient(135deg,#5D4037 50%,#33691E 50%)"></span>Skaven
+          </button>
+          <button class="theme-chip" data-theme="ironjawz" onclick="applyTheme('ironjawz')">
+            <span class="theme-swatch" style="background:linear-gradient(135deg,#1B5E20 50%,#E65100 50%)"></span>Ironjawz
+          </button>
+          <button class="theme-chip" data-theme="gloomspiteGitz" onclick="applyTheme('gloomspiteGitz')">
+            <span class="theme-swatch" style="background:linear-gradient(135deg,#6A1B9A 50%,#F9A825 50%)"></span>Gloomspite Gitz
+          </button>
+          <button class="theme-chip" data-theme="slavesToDarkness" onclick="applyTheme('slavesToDarkness')">
+            <span class="theme-swatch" style="background:linear-gradient(135deg,#37474F 50%,#5D1A1A 50%)"></span>Slaves to Darkness
+          </button>
+          <button class="theme-chip" data-theme="maggotkinNurgle" onclick="applyTheme('maggotkinNurgle')">
+            <span class="theme-swatch" style="background:linear-gradient(135deg,#558B2F 50%,#9E9D24 50%)"></span>Maggotkin of Nurgle
+          </button>
+          <button class="theme-chip" data-theme="hedonitesSlaanesh" onclick="applyTheme('hedonitesSlaanesh')">
+            <span class="theme-swatch" style="background:linear-gradient(135deg,#AD1457 50%,#6A1B9A 50%)"></span>Hedonites of Slaanesh
+          </button>
+          <button class="theme-chip" data-theme="disciplesTzeentch" onclick="applyTheme('disciplesTzeentch')">
+            <span class="theme-swatch" style="background:linear-gradient(135deg,#1565C0 50%,#E91E63 50%)"></span>Disciples of Tzeentch
+          </button>
+        </div>
+        </div><!-- /#themeContent -->
+
+      </section>
+
+      <!-- Typography -->
+      <section class="panel-section">
+        <h6 class="section-title"><i class="bi bi-fonts me-1"></i>Typography</h6>
+
+        <label class="form-label form-label-sm">Heading Font</label>
+        <select class="form-select form-select-sm mb-2" id="headingFont" onchange="applyCustomStyle()">
+          <optgroup label="Web Fonts">
+            <option value="Lato, sans-serif">Lato</option>
+            <option value="Inter, sans-serif">Inter</option>
+            <option value="Roboto, sans-serif">Roboto</option>
+            <option value="'Open Sans', sans-serif">Open Sans</option>
+            <option value="Raleway, sans-serif">Raleway</option>
+            <option value="Montserrat, sans-serif">Montserrat</option>
+            <option value="'Playfair Display', serif">Playfair Display</option>
+            <option value="'EB Garamond', serif">EB Garamond</option>
+            <option value="'Crimson Text', serif">Crimson Text</option>
+            <option value="Merriweather, serif">Merriweather</option>
+          </optgroup>
+          <optgroup label="System Fonts">
+            <option value="Georgia, serif">Georgia</option>
+            <option value='"Palatino Linotype", Palatino, serif'>Palatino</option>
+            <option value='"Times New Roman", Times, serif'>Times New Roman</option>
+            <option value="Arial, Helvetica, sans-serif">Arial</option>
+            <option value='"Helvetica Neue", Helvetica, sans-serif'>Helvetica Neue</option>
+            <option value='Impact, "Arial Black", sans-serif'>Impact</option>
+            <option value='"Trebuchet MS", sans-serif'>Trebuchet MS</option>
+            <option value="Verdana, sans-serif">Verdana</option>
+          </optgroup>
+        </select>
+
+        <label class="form-label form-label-sm">Body Font</label>
+        <select class="form-select form-select-sm mb-2" id="bodyFont" onchange="applyCustomStyle()">
+          <optgroup label="Web Fonts">
+            <option value="Lato, sans-serif">Lato</option>
+            <option value="Inter, sans-serif">Inter</option>
+            <option value="Roboto, sans-serif">Roboto</option>
+            <option value="'Open Sans', sans-serif">Open Sans</option>
+            <option value="Merriweather, serif">Merriweather</option>
+            <option value="'EB Garamond', serif">EB Garamond</option>
+            <option value="'Crimson Text', serif">Crimson Text</option>
+          </optgroup>
+          <optgroup label="System Fonts">
+            <option value='"Times New Roman", Times, serif'>Times New Roman</option>
+            <option value="Georgia, serif">Georgia</option>
+            <option value="Garamond, Georgia, serif">Garamond</option>
+            <option value="Arial, Helvetica, sans-serif">Arial</option>
+            <option value='"Segoe UI", Roboto, sans-serif'>Segoe UI</option>
+            <option value='"Trebuchet MS", sans-serif'>Trebuchet MS</option>
+            <option value="Verdana, sans-serif">Verdana</option>
+            <option value='"Helvetica Neue", Helvetica, sans-serif'>Helvetica Neue</option>
+            <option value='"Courier New", monospace'>Courier New</option>
+          </optgroup>
+        </select>
+
+        <label class="form-label form-label-sm">Size <span id="fontSizeLabel" class="text-muted">11</span>pt</label>
+        <input type="range" class="form-range mb-2" id="fontSize" min="8" max="16" value="11" step="0.5"
+          oninput="fontSizeLabel.textContent=this.value; applyCustomStyle()">
+
+        <label class="form-label form-label-sm">Line Height <span id="lineHeightLabel" class="text-muted">1.65</span></label>
+        <input type="range" class="form-range" id="lineHeight" min="1.2" max="2.5" value="1.65" step="0.05"
+          oninput="lineHeightLabel.textContent=parseFloat(this.value).toFixed(2); applyCustomStyle()">
+      </section>
+
+      <!-- Colors -->
+      <section class="panel-section">
+        <h6 class="section-title"><i class="bi bi-palette me-1"></i>Colors</h6>
+        <div class="color-row">
+          <div class="color-cell">
+            <input type="color" class="color-dot" id="headingColor" value="#1a237e" oninput="applyCustomStyle()">
+            <div class="color-dot-label">H1</div>
+          </div>
+          <div class="color-cell">
+            <input type="color" class="color-dot" id="h2Color" value="#1a237e" oninput="applyCustomStyle()">
+            <div class="color-dot-label">H2</div>
+          </div>
+          <div class="color-cell">
+            <input type="color" class="color-dot" id="bodyColor" value="#212121" oninput="applyCustomStyle()">
+            <div class="color-dot-label">Body</div>
+          </div>
+          <div class="color-cell">
+            <input type="color" class="color-dot" id="accentColor" value="#1a237e" oninput="applyCustomStyle()">
+            <div class="color-dot-label">Accent</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Heading Style -->
+      <section class="panel-section">
+        <h6 class="section-title"><i class="bi bi-type-h1 me-1"></i>Heading Style</h6>
+
+        <label class="form-label form-label-sm">H1 Decoration</label>
+        <select class="form-select form-select-sm mb-2" id="h1Decoration" onchange="applyCustomStyle()">
+          <option value="">None</option>
+          <option value="underline">Underline</option>
+          <option value="overline">Top + Bottom border</option>
+          <option value="left-bar">Left bar</option>
+          <option value="uppercase">Uppercase</option>
+          <option value="centered">Centered</option>
+          <option value="highlight">Highlight background</option>
+        </select>
+
+        <label class="form-label form-label-sm">H2 Decoration</label>
+        <select class="form-select form-select-sm mb-2" id="h2Decoration" onchange="applyCustomStyle()">
+          <option value="">None</option>
+          <option value="underline">Underline</option>
+          <option value="left-bar">Left bar</option>
+          <option value="uppercase">Uppercase</option>
+          <option value="italic">Italic</option>
+        </select>
+
+        <label class="form-label form-label-sm">Paragraph Spacing</label>
+        <select class="form-select form-select-sm" id="paraSpacing" onchange="applyCustomStyle()">
+          <option value="0.2em">Compact</option>
+          <option value="0.5em" selected>Normal</option>
+          <option value="1em">Relaxed</option>
+          <option value="1.5em">Spacious</option>
+        </select>
+      </section>
+
+      <!-- Cards -->
+      <section class="panel-section">
+        <h6 class="section-title"><i class="bi bi-card-text me-1"></i>Cards</h6>
+
+        <label class="form-label form-label-sm">Variant</label>
+        <select class="form-select form-select-sm mb-2" id="cardVariant">
+          <option value="default">Default (Theme)</option>
+          <option value="red">Red</option>
+          <option value="orange">Orange</option>
+          <option value="blue">Blue</option>
+          <option value="green">Green</option>
+          <option value="purple">Purple</option>
+          <option value="teal">Teal</option>
+          <option value="slate">Slate</option>
+        </select>
+
+        <label class="form-label form-label-sm">Title</label>
+        <input type="text" class="form-control form-control-sm mb-2" id="cardTitle" placeholder="Card title…">
+
+        <label class="form-label form-label-sm">Body</label>
+        <textarea class="form-control form-control-sm mb-2" id="cardBody" rows="3" placeholder="Card content…"></textarea>
+
+        <label class="form-label form-label-sm">Cards per row</label>
+        <select class="form-select form-select-sm mb-2" id="cardCols">
+          <option value="1">1 — full width</option>
+          <option value="2">2 per row</option>
+          <option value="3">3 per row</option>
+        </select>
+
+        <button class="btn btn-outline-secondary btn-sm w-100" onclick="insertCard()">
+          <i class="bi bi-plus-square me-1"></i>Insert Card
+        </button>
+      </section>
+
+      <!-- AI Image -->
+      <section class="panel-section">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h6 class="section-title mb-0"><i class="bi bi-image me-1"></i>AI Image</h6>
+          <span id="imgModelStatus" class="badge bg-secondary" style="font-size:9px">SDXL-Turbo</span>
+        </div>
+
+        <!-- Image type -->
+        <div class="btn-group w-100 mb-1" role="group">
+          <button type="button" class="btn btn-sm btn-outline-secondary img-type-btn active" data-type="banner" onclick="setImgType('banner')">
+            <i class="bi bi-panorama"></i> Banner
+          </button>
+          <button type="button" class="btn btn-sm btn-outline-secondary img-type-btn" data-type="sidebar" onclick="setImgType('sidebar')">
+            <i class="bi bi-layout-sidebar-reverse"></i> Sidebar
+          </button>
+          <button type="button" class="btn btn-sm btn-outline-secondary img-type-btn" data-type="background" onclick="setImgType('background')">
+            <i class="bi bi-image-fill"></i> BG
+          </button>
+        </div>
+        <div class="text-muted mb-2" id="imgTypeDesc" style="font-size:10px">Wide header image — spans full page width</div>
+
+        <label class="form-label form-label-sm">Prompt</label>
+        <textarea class="form-control form-control-sm mb-2" id="imgPrompt" rows="3"
+          placeholder="Describe the image…"></textarea>
+
+        <button class="btn btn-outline-secondary btn-sm w-100 mb-2" onclick="fillPromptFromDoc()">
+          <i class="bi bi-arrow-up-circle me-1"></i>Seed from Doc + Theme
+        </button>
+
+        <div class="d-flex align-items-center gap-2 mb-2">
+          <div class="form-check form-switch mb-0 flex-grow-1">
+            <input class="form-check-input" type="checkbox" id="enhancePrompt" checked>
+            <label class="form-check-label form-label-sm" for="enhancePrompt">Enhance prompt</label>
+          </div>
+          <div class="d-flex align-items-center gap-1 flex-shrink-0">
+            <label class="form-label-sm mb-0 text-muted" style="font-size:10px">Steps</label>
+            <span id="imgStepsLabel" class="text-muted" style="font-size:10px">4</span>
+            <input type="range" style="width:52px" id="imgSteps" min="1" max="8" value="4"
+              oninput="imgStepsLabel.textContent=this.value">
+          </div>
+        </div>
+
+        <button class="btn btn-success btn-sm w-100 mb-2" id="genImgBtn" onclick="generateImage()">
+          <i class="bi bi-stars me-1"></i>Generate
+        </button>
+
+        <div id="imgLoadingIndicator" style="display:none" class="text-center py-2">
+          <div class="spinner-border spinner-border-sm text-success"></div>
+          <div class="small text-muted mt-1">Generating…</div>
+          <div class="text-muted" style="font-size:10px">First run downloads model (~6 GB)</div>
+        </div>
+
+        <div id="generatedImageContainer" style="display:none">
+          <div class="result-card">
+            <div class="result-card-header">
+              <span id="genImgTypeLabel">Banner</span>
+              <button class="btn btn-success btn-xs" onclick="insertGeneratedImage()">
+                <i class="bi bi-plus"></i> Insert / Apply
+              </button>
+            </div>
+            <div class="result-card-body p-1">
+              <img id="generatedImage" class="img-fluid rounded" alt="AI generated image">
+              <div id="usedPrompt" class="text-muted mt-1" style="font-size:9px; word-break:break-word"></div>
+              <!-- BG-only controls -->
+              <div id="bgOverlayControls" style="display:none" class="mt-2">
+                <label class="form-label-sm d-flex justify-content-between mb-1">
+                  <span>Overlay opacity</span>
+                  <span id="bgOverlayLabel">70%</span>
+                </label>
+                <input type="range" class="form-range mb-1" id="bgOverlayOpacity" min="0" max="95" value="70"
+                  oninput="bgOverlayLabel.textContent=this.value+'%'; updateBgOverlay()">
+                <button class="btn btn-outline-danger btn-sm w-100" onclick="clearPageBgImage()">
+                  <i class="bi bi-x-circle me-1"></i>Clear Background
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </aside>
+</div>
+
+<!-- Toast -->
+<div class="toast-container position-fixed bottom-0 end-0 p-3">
+  <div id="notifToast" class="toast" role="alert">
+    <div class="d-flex">
+      <div class="toast-body" id="toastMsg">Done</div>
+      <button type="button" class="btn-close me-2 m-auto" data-bs-dismiss="toast"></button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.quilljs.com/1.3.7/quill.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
